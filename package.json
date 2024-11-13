@@ -1,0 +1,29 @@
+{
+  "name": "discord-guard-bot",
+  "version": "1.0.0",
+  "description": "Modern Discord Guard Bot with Slash Commands",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "nodemon index.js"
+  },
+  "keywords": [
+    "discord",
+    "bot",
+    "guard",
+    "protection",
+    "security",
+    "slash-commands"
+  ],
+  "author": "Your Name",
+  "license": "MIT",
+  "dependencies": {
+    "discord.js": "^14.14.1"
+  },
+  "devDependencies": {
+    "nodemon": "^2.0.22"
+  },
+  "engines": {
+    "node": ">=16.x"
+  }
+}

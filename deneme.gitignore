@@ -1,0 +1,16 @@
+# Yapılandırma dosyaları
+config.json
+.env
+
+# Dependencies
+node_modules/
+package-lock.json
+
+# Logs
+logs
+*.log
+npm-debug.log*
+
+# IDE
+.vscode/
+.idea/
