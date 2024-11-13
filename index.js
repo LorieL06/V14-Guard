@@ -1,7 +1,7 @@
 const { Client, GatewayIntentBits, Partials, Collection } = require('discord.js');
 const fs = require('fs');
 const path = require('path');
-const config = require('./config');
+const config = require('./config.json');
 
 const client = new Client({
     intents: [
@@ -17,107 +17,82 @@ const client = new Client({
         Partials.User,
         Partials.GuildMember,
         Partials.Reaction
-    ],
-    allowedMentions: {
-        parse: ['users', 'roles'],
-        repliedUser: true
-    }
+    ]
 });
 
 client.commands = new Collection();
 
-// Komut dosyalarını yükleme
-// Komut yükleme kısmını şu şekilde değiştirelim
-try {
-    const commandsPath = path.join(__dirname, 'commands');
-    console.log('Komutlar klasörü yolu:', commandsPath);
-    
-    if (!fs.existsSync(commandsPath)) {
-        console.error('Komutlar klasörü bulunamadı!');
-        return;
-    }
+// Komutları yükle
+const commandsPath = path.join(__dirname, 'commands');
+const commandFiles = fs.readdirSync(commandsPath).filter(file => file.endsWith('.js'));
 
-    const commandFiles = fs.readdirSync(commandsPath).filter(file => file.endsWith('.js'));
-    console.log('Bulunan komut dosyaları:', commandFiles);
-
-    for (const file of commandFiles) {
-        const filePath = path.join(commandsPath, file);
-        try {
-            const command = require(filePath);
-            
-            // Komut yapısını kontrol et
-            if ('name' in command && 'execute' in command) {
-                client.commands.set(command.name, command);
-                console.log(`✅ ${file} komutu başarıyla yüklendi`);
-            } else {
-                console.log(`❌ ${file} komut yapısı geçersiz`);
-            }
-        } catch (error) {
-            console.error(`❌ ${file} yüklenirken hata:`, error);
-        }
+for (const file of commandFiles) {
+    const filePath = path.join(commandsPath, file);
+    const command = require(filePath);
+    if ('data' in command && 'execute' in command) {
+        client.commands.set(command.data.name, command);
+        console.log(`/${command.data.name} komutu yüklendi`);
+    } else {
+        console.log(`[UYARI] ${filePath} komut dosyasında data veya execute özelliği eksik.`);
     }
-} catch (error) {
-    console.error('Komut dosyaları yüklenirken hata:', error);
 }
 
-// Guard dosyalarını yükleme
-try {
-    const guardFiles = fs.readdirSync(path.join(__dirname, 'guards')).filter(file => file.endsWith('.js'));
-    for (const file of guardFiles) {
-        require(path.join(__dirname, 'guards', file))(client);
-        console.log(`${file} guard dosyası yüklendi`);
-    }
-} catch (error) {
-    console.error('Guard dosyaları yüklenirken hata:', error);
+// Guard sistemini yükle
+const guardFiles = fs.readdirSync('./guards').filter(file => file.endsWith('.js'));
+for (const file of guardFiles) {
+    require(`./guards/${file}`)(client);
+    console.log(`${file} guard modülü yüklendi`);
 }
 
-client.once('ready', async () => {
-    console.log(`${client.user.tag} olarak giriş yapıldı!`);
+// Slash komut handler
+client.on('interactionCreate', async interaction => {
+    if (!interaction.isChatInputCommand()) return;
+
+    const command = client.commands.get(interaction.commandName);
+    if (!command) return;
+
     try {
-        await client.user.setActivity('Bot Aktif', { type: 'PLAYING' });
+        await command.execute(interaction);
     } catch (error) {
-        console.error('Aktivite ayarlanırken hata:', error);
+        console.error(error);
+        const errorMessage = { 
+            content: 'Komutu çalıştırırken bir hata oluştu!',
+            ephemeral: true 
+        };
+        
+        if (interaction.replied || interaction.deferred) {
+            await interaction.followUp(errorMessage);
+        } else {
+            await interaction.reply(errorMessage);
+        }
     }
 });
 
-// Hata yönetimi fonksiyonu
-const handleError = async (error, title) => {
-    console.error(title, error);
+// Bot hazır olduğunda
+client.once('ready', async () => {
+    console.log(`${client.user.tag} olarak giriş yapıldı!`);
     
     try {
-        const logChannel = client.channels.cache.get(config.logChannelId);
-        if (logChannel) {
-            await logChannel.send({
-                embeds: [{
-                    title: title,
-                    description: `Hata detayı:\n\`\`\`${error.message}\`\`\``,
-                    color: 0xff0000,
-                    timestamp: new Date()
-                }]
-            });
-        }
-    } catch (err) {
-        console.error('Log kanalına mesaj gönderilirken hata:', err);
+        // Bot durumunu ayarla
+        await client.user.setPresence({
+            activities: [{ 
+                name: 'www.riosting.com',
+                type: 3 // WATCHING
+            }],
+            status: 'dnd'
+        });
+    } catch (error) {
+        console.error('Durum ayarlanırken hata:', error);
     }
-};
+});
 
-// Hata yakalama olayları
+// Hata yakalama
 process.on('unhandledRejection', error => {
-    handleError(error, 'Yakalanmayan Promise Reddi');
+    console.error('Yakalanmayan Promise Reddi:', error);
 });
 
 process.on('uncaughtException', error => {
-    handleError(error, 'Yakalanmayan İstisna');
-    // Kritik hatalarda process'i güvenli bir şekilde kapatma
-    process.exit(1);
+    console.error('Yakalanmayan Hata:', error);
 });
 
-client.on('error', error => {
-    handleError(error, 'Discord İstemci Hatası');
-});
-
-// Bot tokenı ile giriş yapma
-client.login(config.token).catch(error => {
-    console.error('Bot giriş yaparken hata:', error);
-    process.exit(1);
-});
+client.login(config.token);

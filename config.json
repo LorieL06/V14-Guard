@@ -1,0 +1,19 @@
+    {
+        "token": "MTMwNjI2MTY1MDMyNzczMjI5NA.GgAwrb.fgiEk61vTPpXJGSu05rLURs_BlnhStEjFwbv9I",
+        "logChannelId": "1272935641323274270",
+        "whitelist": ["830481067898044456", "728641281605238827"],
+        "clientId": "1306261650327732294",
+        "guildId": "1272935638999498845",
+        "guardEnabled": true,
+        "protections": {
+            "bot": true,
+            "channel": true,
+            "role": true,
+            "emoji": true,
+            "webhook": true,
+            "server": true,
+            "ban": true,
+            "kick": true,
+            "message": true
+        }
+    }
