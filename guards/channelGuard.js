@@ -1,60 +1,103 @@
-const config = require('../config');
-const { EmbedBuilder } = require('discord.js');
+const { EmbedBuilder, PermissionsBitField, AuditLogEvent } = require('discord.js');
+const config = require('../config.json');
 
 module.exports = (client) => {
-    client.on('channelDelete', async channel => {
-        const guardSettings = client.guardSettings || {};
-        if (!guardSettings.channelGuard) return;
+    // Kanal oluşturma koruması
+    client.on('channelCreate', async channel => {
+        if (!channel.guild) return;
+
+        const logs = await channel.guild.fetchAuditLogs({
+            type: AuditLogEvent.ChannelCreate,
+            limit: 1
+        });
+        const log = logs.entries.first();
+        if (!log) return;
+
+        const { executor } = log;
+        if (executor.id === client.user.id) return;
+        if (config.whitelist && config.whitelist.includes(executor.id)) return;
 
         try {
-            const audit = await channel.guild.fetchAuditLogs({
-                type: 'CHANNEL_DELETE',
-                limit: 1
-            });
-            const entry = audit.entries.first();
+            // Kanalı sil
+            await channel.delete();
             
-            if (!entry || config.owners.includes(entry.executor.id)) return;
+            // Yetkiyi kaldır
+            const member = await channel.guild.members.fetch(executor.id);
+            if (member) {
+                await member.roles.set([]);
+            }
 
-            const newChannel = await channel.clone({
+            // Log kanalına bilgi gönder
+            if (config.logChannelId) {
+                const logChannel = client.channels.cache.get(config.logChannelId);
+                if (logChannel) {
+                    const embed = new EmbedBuilder()
+                        .setColor('#ff0000')
+                        .setTitle('❌ İzinsiz Kanal Oluşturma')
+                        .setDescription(`${executor.tag} izinsiz kanal oluşturmaya çalıştı.`)
+                        .addFields(
+                            { name: 'Kanal Adı', value: channel.name },
+                            { name: 'Yetkili', value: executor.tag },
+                            { name: 'Yapılan İşlem', value: 'Kanal silindi ve yetkileri alındı' }
+                        )
+                        .setTimestamp();
+                    await logChannel.send({ embeds: [embed] });
+                }
+            }
+        } catch (error) {
+            console.error('Kanal koruma hatası:', error);
+        }
+    });
+
+    // Kanal silme koruması
+    client.on('channelDelete', async channel => {
+        const logs = await channel.guild.fetchAuditLogs({
+            type: AuditLogEvent.ChannelDelete,
+            limit: 1
+        });
+        const log = logs.entries.first();
+        if (!log) return;
+
+        const { executor } = log;
+        if (executor.id === client.user.id) return;
+        if (config.whitelist && config.whitelist.includes(executor.id)) return;
+
+        try {
+            // Kanalı geri oluştur
+            const newChannel = await channel.guild.channels.create({
                 name: channel.name,
                 type: channel.type,
                 topic: channel.topic,
-                nsfw: channel.nsfw,
-                parent: channel.parent,
                 position: channel.position,
+                parent: channel.parent,
                 permissionOverwrites: channel.permissionOverwrites.cache
             });
 
-            if (config.protection.punishmentType === 'ban') {
-                await channel.guild.members.ban(entry.executor.id, { 
-                    reason: 'Guard | İzinsiz Kanal Silme' 
-                });
-            } else {
-                await channel.guild.members.kick(entry.executor.id, 'Guard | İzinsiz Kanal Silme');
+            // Yetkiyi kaldır
+            const member = await channel.guild.members.fetch(executor.id);
+            if (member) {
+                await member.roles.set([]);
             }
 
-            const logEmbed = new EmbedBuilder()
-                .setTitle('Kanal Koruması')
-                .setDescription(`
-                    🔄 Silinen Kanal: ${channel.name}
-                    👤 Silen Kişi: ${entry.executor.tag}
-                    ✅ Yeni Kanal: ${newChannel.name}
-                    ⚡ İşlem: Kanal geri oluşturuldu ve silen kişi cezalandırıldı
-                `)
-                .setColor('#00ff00')
-                .setTimestamp();
-
-            client.channels.cache.get(config.logChannelId).send({ embeds: [logEmbed] });
+            // Log gönder
+            if (config.logChannelId) {
+                const logChannel = client.channels.cache.get(config.logChannelId);
+                if (logChannel) {
+                    const embed = new EmbedBuilder()
+                        .setColor('#ff0000')
+                        .setTitle('❌ İzinsiz Kanal Silme')
+                        .setDescription(`${executor.tag} izinsiz kanal silmeye çalıştı.`)
+                        .addFields(
+                            { name: 'Kanal', value: channel.name },
+                            { name: 'Yetkili', value: executor.tag },
+                            { name: 'Yapılan İşlem', value: 'Kanal geri açıldı ve yetkileri alındı' }
+                        )
+                        .setTimestamp();
+                    await logChannel.send({ embeds: [embed] });
+                }
+            }
         } catch (error) {
             console.error('Kanal koruma hatası:', error);
-            
-            const errorEmbed = new EmbedBuilder()
-                .setTitle('Hata Bildirimi')
-                .setDescription(`Kanal koruma sisteminde bir hata oluştu:\n\`\`\`${error.message}\`\`\``)
-                .setColor('#ff0000')
-                .setTimestamp();
-
-            client.channels.cache.get(config.logChannelId).send({ embeds: [errorEmbed] });
         }
     });
-}
+};

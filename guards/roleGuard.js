@@ -1,20 +1,67 @@
-const config = require('../config');
-const { EmbedBuilder } = require('discord.js');
+const { EmbedBuilder, PermissionsBitField, AuditLogEvent } = require('discord.js');
+const config = require('../config.json');
 
 module.exports = (client) => {
-    client.on('roleDelete', async role => {
-        const guardSettings = client.guardSettings || {};
-        if (!guardSettings.roleGuard) return;
+    // Rol oluşturma koruması
+    client.on('roleCreate', async role => {
+        const logs = await role.guild.fetchAuditLogs({
+            type: AuditLogEvent.RoleCreate,
+            limit: 1
+        });
+        const log = logs.entries.first();
+        if (!log) return;
+
+        const { executor } = log;
+        if (executor.id === client.user.id) return;
+        if (config.whitelist && config.whitelist.includes(executor.id)) return;
 
         try {
-            const audit = await role.guild.fetchAuditLogs({
-                type: 'ROLE_DELETE',
-                limit: 1
-            });
-            const entry = audit.entries.first();
+            // Rolü sil
+            await role.delete();
+            
+            // Yetkiyi kaldır
+            const member = await role.guild.members.fetch(executor.id);
+            if (member) {
+                await member.roles.set([]);
+            }
 
-            if (!entry || config.owners.includes(entry.executor.id)) return;
+            // Log gönder
+            if (config.logChannelId) {
+                const logChannel = client.channels.cache.get(config.logChannelId);
+                if (logChannel) {
+                    const embed = new EmbedBuilder()
+                        .setColor('#ff0000')
+                        .setTitle('❌ İzinsiz Rol Oluşturma')
+                        .setDescription(`${executor.tag} izinsiz rol oluşturmaya çalıştı.`)
+                        .addFields(
+                            { name: 'Rol', value: role.name },
+                            { name: 'Yetkili', value: executor.tag },
+                            { name: 'Yapılan İşlem', value: 'Rol silindi ve yetkileri alındı' }
+                        )
+                        .setTimestamp();
+                    await logChannel.send({ embeds: [embed] });
+                }
+            }
+        } catch (error) {
+            console.error('Rol koruma hatası:', error);
+        }
+    });
 
+    // Rol silme koruması
+    client.on('roleDelete', async role => {
+        const logs = await role.guild.fetchAuditLogs({
+            type: AuditLogEvent.RoleDelete,
+            limit: 1
+        });
+        const log = logs.entries.first();
+        if (!log) return;
+
+        const { executor } = log;
+        if (executor.id === client.user.id) return;
+        if (config.whitelist && config.whitelist.includes(executor.id)) return;
+
+        try {
+            // Rolü geri oluştur
             const newRole = await role.guild.roles.create({
                 name: role.name,
                 color: role.color,
@@ -24,36 +71,31 @@ module.exports = (client) => {
                 mentionable: role.mentionable
             });
 
-            if (config.protection.punishmentType === 'ban') {
-                await role.guild.members.ban(entry.executor.id, {
-                    reason: 'Guard | İzinsiz Rol Silme'
-                });
-            } else {
-                await role.guild.members.kick(entry.executor.id, 'Guard | İzinsiz Rol Silme');
+            // Yetkiyi kaldır
+            const member = await role.guild.members.fetch(executor.id);
+            if (member) {
+                await member.roles.set([]);
             }
 
-            const logEmbed = new EmbedBuilder()
-                .setTitle('Rol Koruması')
-                .setDescription(`
-                    🔄 Silinen Rol: ${role.name}
-                    👤 Silen Kişi: ${entry.executor.tag}
-                    ✅ Yeni Rol: ${newRole.name}
-                    ⚡ İşlem: Rol geri oluşturuldu ve silen kişi cezalandırıldı
-                `)
-                .setColor('#00ff00')
-                .setTimestamp();
-
-            client.channels.cache.get(config.logChannelId).send({ embeds: [logEmbed] });
+            // Log gönder
+            if (config.logChannelId) {
+                const logChannel = client.channels.cache.get(config.logChannelId);
+                if (logChannel) {
+                    const embed = new EmbedBuilder()
+                        .setColor('#ff0000')
+                        .setTitle('❌ İzinsiz Rol Silme')
+                        .setDescription(`${executor.tag} izinsiz rol silmeye çalıştı.`)
+                        .addFields(
+                            { name: 'Rol', value: role.name },
+                            { name: 'Yetkili', value: executor.tag },
+                            { name: 'Yapılan İşlem', value: 'Rol geri açıldı ve yetkileri alındı' }
+                        )
+                        .setTimestamp();
+                    await logChannel.send({ embeds: [embed] });
+                }
+            }
         } catch (error) {
             console.error('Rol koruma hatası:', error);
-
-            const errorEmbed = new EmbedBuilder()
-                .setTitle('Hata Bildirimi')
-                .setDescription(`Rol koruma sisteminde bir hata oluştu:\n\`\`\`${error.message}\`\`\``)
-                .setColor('#ff0000')
-                .setTimestamp();
-
-            client.channels.cache.get(config.logChannelId).send({ embeds: [errorEmbed] });
         }
     });
 };
