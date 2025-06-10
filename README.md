@@ -19,7 +19,9 @@ Bu proje, **Discord.js v14** ile geliştirilmiş güçlü ve özelleştirilebili
 
 
 git clone https://github.com/LorieL06/V14-Guard.git
+
 cd V14-Guard
+
 npm install
 
 **config.json dosyasını düzenleyin:**
