@@ -31,7 +31,7 @@ Botu başlatmak için:
 
 node index.js
 
-##📂 Dosya Yapısı
+## 📂 Dosya Yapısı
 
 events/ – Koruma olaylarını yöneten dosyalar (guildUpdate, channelDelete, roleUpdate vs.)
 
