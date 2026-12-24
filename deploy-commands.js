@@ -1,7 +1,14 @@
 const { REST, Routes } = require('discord.js');
-const { clientId, guildId, token } = require('./config.json');
+const { clientId, guildId } = require('./config.json');
 const fs = require('node:fs');
 const path = require('node:path');
+
+// Token yalnızca ortam değişkeninden okunur; asla dosyaya yazmayın
+const token = process.env.DISCORD_TOKEN?.trim();
+if (!token) {
+    console.error('DISCORD_TOKEN ortam değişkeni tanımlı değil.');
+    process.exit(1);
+}
 
 const commands = [];
 const commandsPath = path.join(__dirname, 'commands');

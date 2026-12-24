@@ -24,7 +24,23 @@ cd V14-Guard
 
 npm install
 
-**config.json dosyasını düzenleyin:**
+**Yapılandırma dosyasını oluşturup kendi ID'lerinizle düzenleyin:**
+
+```bash
+cp config.example.json config.json
+```
+
+**Bot token'ını ortam değişkeni olarak tanımlayın** (`config.json` içine yazmayın):
+
+```bash
+# Linux / macOS (token ekranda ve komut geçmişinde görünmez)
+read -rs DISCORD_TOKEN && export DISCORD_TOKEN
+```
+
+```powershell
+# Windows PowerShell
+$env:DISCORD_TOKEN = Read-Host "Token"
+```
 
 Botu başlatmak için:
 
@@ -35,7 +51,7 @@ node index.js
 
 events/ – Koruma olaylarını yöneten dosyalar (guildUpdate, channelDelete, roleUpdate vs.)
 
-config.json – Botun yapılandırma ayarları
+config.example.json – Örnek yapılandırma (config.json olarak kopyalanır, git'e eklenmez)
 
 index.js – Ana giriş dosyası
 

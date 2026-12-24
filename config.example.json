@@ -1,0 +1,18 @@
+{
+    "logChannelId": "LOG_KANAL_ID",
+    "whitelist": ["GUVENILIR_KULLANICI_ID"],
+    "clientId": "BOT_CLIENT_ID",
+    "guildId": "SUNUCU_ID",
+    "guardEnabled": true,
+    "protections": {
+        "bot": true,
+        "channel": true,
+        "role": true,
+        "emoji": true,
+        "webhook": true,
+        "server": true,
+        "ban": true,
+        "kick": true,
+        "message": true
+    }
+}

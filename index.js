@@ -1,7 +1,13 @@
 const { Client, GatewayIntentBits, Partials, Collection } = require('discord.js');
 const fs = require('fs');
 const path = require('path');
-const config = require('./config.json');
+
+// Token yalnızca ortam değişkeninden okunur; asla dosyaya yazmayın
+const token = process.env.DISCORD_TOKEN?.trim();
+if (!token) {
+    console.error('DISCORD_TOKEN ortam değişkeni tanımlı değil.');
+    process.exit(1);
+}
 
 const client = new Client({
     intents: [
@@ -95,4 +101,4 @@ process.on('uncaughtException', error => {
     console.error('Yakalanmayan Hata:', error);
 });
 
-client.login(config.token);
+client.login(token);

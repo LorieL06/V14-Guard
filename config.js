@@ -1,5 +1,4 @@
 module.exports = {
-    token: "",
     owners: ["830481067898044456", "728641281605238827"],
     logChannelId: "1272935641323274270",
     status: {
